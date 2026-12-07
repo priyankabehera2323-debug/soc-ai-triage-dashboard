@@ -1,8 +1,8 @@
 # AI-Assisted File Integrity Monitoring & Network Security Dashboard
 
-A home-lab SOC pipeline built to practise the whole path from a raw endpoint event to an analyst-ready result. **Wazuh** watches a Windows laptop for file changes, a small **Python service** scores every change with fixed rules, and a **local LLM (Ollama)** can add a plain-English summary. **Grafana** provides SOC monitoring and security alert visualization, with **NetAlertX** planned for network inventory.
+A home-lab SOC pipeline built to practise the whole path from a raw endpoint event to an analyst-ready result. **Wazuh** watches a Windows laptop for file changes, a small **Python service** scores every change with fixed rules, and a **local LLM (Ollama)** can add a plain-English summary. **Grafana** provides SOC monitoring and security alert visualization, while **NetAlertX** provides network device discovery and inventory for the CyberLab network.
 
-> **Status: Work in progress.** The Windows agent-to-Wazuh-to-Python scoring pipeline works end to end and has been tested with real alerts. Grafana is connected to Wazuh OpenSearch, and a 13-panel SOC monitoring dashboard has been built, saved and exported. NetAlertX deployment and further project improvements remain in progress. See [Build progress](#build-progress).
+> **Status: Core SOC pipeline implemented; ongoing improvements in progress.** The Windows agent-to-Wazuh-to-Python scoring pipeline works end to end and has been tested with real alerts. Grafana is connected to Wazuh OpenSearch, with a saved and exported 13-panel SOC monitoring dashboard. NetAlertX is deployed through Docker Compose, and ARP-based discovery has been verified on the CyberLab network. Further hardening, screenshots and a project demonstration remain in progress. See [Build progress](#build-progress).
 
 ---
 
@@ -44,7 +44,8 @@ I tested it. A small local model (qwen3:0.6b), told to treat the event as untrus
 │     read-only API (:8010)          │
 │ - Ollama + qwen3:0.6b              │
 │     optional summary text          │
-│ - NetAlertX (planned)              │
+│ - NetAlertX (Docker Compose)       │
+│     ARP-based network discovery    │
 └────────────────────────────────────┘
 ```
 
@@ -58,6 +59,7 @@ I tested it. A small local model (qwen3:0.6b), told to treat the event as untrus
 6. If the local model is enabled and the VM has enough free memory, it rewrites the summary in plain English. The score is never touched.
 7. A read-only HTTP API (API-key protected) serves the latest result and history.
 8. Grafana connects to Wazuh OpenSearch through a read-only account and visualizes security alerts in the SOC dashboard.
+9. NetAlertX independently scans the CyberLab subnet using ARP discovery and maintains a network device inventory.
 
 | Component | Role | Host | Status |
 |---|---|---|---|
@@ -66,7 +68,7 @@ I tested it. A small local model (qwen3:0.6b), told to treat the event as untrus
 | Forwarder service | Scoring, optional LLM summaries, read-only API | Ubuntu VM (systemd) | Running |
 | Ollama (qwen3:0.6b) | Summary wording only | Ubuntu VM | Working, off by default |
 | Grafana 13 | SOC monitoring and security alert visualization | Windows laptop | Connected — 13 panels saved |
-| NetAlertX | Network inventory | Ubuntu VM (Docker) | Planned |
+| NetAlertX | Network discovery and device inventory | Ubuntu VM (Docker) | Deployed — ARP discovery verified |
 
 ---
 
@@ -93,11 +95,57 @@ The dashboard currently contains 13 saved panels:
 The dashboard provides visibility into alert volume, severity, authentication activity, SSH brute-force-related events, source IP addresses and frequently triggered Wazuh rules.
 
 **Dashboard files:**
+
 - [Grafana dashboard export](grafana/dashboard.json)
 - [Grafana documentation](grafana/README.md)
 - [Dashboard panel details and investigation workflow](docs/GRAFANA_DASHBOARD.md)
 
 **Note:** Alert counts represent matching Wazuh alert events, not necessarily unique attacks or incidents. For example, `127.0.0.1` appeared as a source IP during local SSH authentication testing.
+
+---
+
+## Network Discovery and Device Inventory – NetAlertX
+
+NetAlertX is deployed alongside the Wazuh SOC lab to provide network device discovery and inventory visibility.
+
+It runs as a Docker Compose service on the existing Ubuntu Wazuh server VM. Its network scanner monitors the CyberLab NAT Network subnet using ARP-based discovery.
+
+### Deployment details
+
+| Setting | Configuration |
+|---|---|
+| Platform | Ubuntu Server 24.04.5 |
+| Deployment | Docker Compose |
+| Container image | `ghcr.io/netalertx/netalertx:latest` |
+| Network | CyberLab NAT Network |
+| Subnet monitored | `10.0.3.0/24` |
+| Network interface | `enp0s8` |
+| Discovery method | ARP scanning (ARPSCAN) |
+| Web interface | `127.0.0.1:20211` |
+| Remote access | SSH port forwarding |
+| Container memory limit | 768 MB |
+| Restart policy | `unless-stopped` |
+
+### Verified device inventory
+
+| Device | IP address | Discovery method |
+|---|---|---|
+| Wazuh-Ubuntu-Server | `10.0.3.15` | Manually added |
+| Kali-Linux | `10.0.3.3` | ARPSCAN |
+| CyberLab-NAT-Gateway | `10.0.3.2` | ARPSCAN |
+| Unknown-VM-10.0.3.1 | `10.0.3.1` | ARPSCAN |
+
+The Ubuntu VM also has a separate NAT interface at `10.0.2.15`, shown in the inventory as `wazuh-server`.
+
+### Deployment and security notes
+
+- NetAlertX runs in a resource-limited Docker container.
+- Host networking is used for network discovery.
+- The web interface listens on localhost and is accessed remotely through an SSH tunnel.
+- ARP-based discovery successfully detected the Kali VM and network gateway devices.
+- The scanner's own interface is not returned as a discovered ARP peer; the Ubuntu server was therefore added manually.
+- Some additional discovery plugins experienced timeouts during testing.
+- NetAlertX currently provides a separate network inventory view. Direct integration with Wazuh alerts and Grafana has not been implemented.
 
 ---
 
@@ -147,8 +195,10 @@ Each line shows the event, its score and severity, and why.
 - [x] Source IP and top triggered Wazuh rule monitoring configured
 - [x] Exported and committed Grafana dashboard JSON (`grafana/dashboard.json`)
 - [x] Added Grafana dashboard documentation
+- [x] Deployed NetAlertX using Docker Compose
+- [x] Configured CyberLab subnet scanning with ARPSCAN
+- [x] Verified network device discovery and added the Ubuntu scanner host manually
 - [ ] Add dashboard screenshots and project demonstration
-- [ ] Deploy NetAlertX
 - [ ] Tighten the VM firewall
 - [ ] Put the forwarder API behind HTTPS before exposing it beyond the VM
 - [ ] Add the forwarder's tests to the repo
@@ -163,6 +213,8 @@ Each line shows the event, its score and severity, and why.
 - A 0.6B model writes fluent but sometimes vague or wrong summaries; in testing, one summary stated a detail that wasn't in the event. That is why it cannot influence the score.
 - Lab-grade security: self-signed certificates, and the API is plain HTTP on loopback for now.
 - The Wazuh Manager in this lab also has a VirusTotal integration enabled. It sends file hashes to an external service, so the "nothing leaves the lab" claim does not apply to that integration.
+- NetAlertX's additional discovery plugins may time out in this virtualized environment; ARP discovery is the verified method.
+- NetAlertX network inventory is currently separate from Wazuh alert processing and the Grafana dashboard.
 
 ---
 
@@ -192,41 +244,8 @@ soc-ai-triage-dashboard/
 
 ## Stack
 
-`Wazuh 4.14` · `OpenSearch` · `Filebeat` · `Grafana 13` · `Python 3 / Flask / waitress` · `Ollama (qwen3:0.6b)` · `systemd` · `UFW` · `VirtualBox`
-
-Planned: `NetAlertX`
+`Wazuh 4.14` · `OpenSearch` · `Filebeat` · `Grafana 13` · `Python 3 / Flask / waitress` · `Ollama (qwen3:0.6b)` · `NetAlertX` · `Docker Compose` · `systemd` · `UFW` · `VirtualBox`
 
 ---
 
-*Built as a personal SOC lab project to practise detection engineering, secure service design and careful use of AI in alert triage. Not intended for production use without additional hardening (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).*
-
-## Network Discovery and Device Inventory – NetAlertX
-
-NetAlertX is deployed alongside the Wazuh SOC lab to provide network device discovery and inventory visibility.
-
-### Deployment Details
-- Platform: Ubuntu Server 24.04.5
-- Deployment: Docker Compose
-- Network: CyberLab NAT Network
-- Subnet monitored: `10.0.3.0/24`
-- Interface: `enp0s8`
-- Discovery method: ARP scanning (ARPSCAN)
-- Web interface: Localhost-only (`127.0.0.1:20211`)
-- Remote access: SSH port forwarding
-- Container memory limit: 768 MB
-
-### Verified Device Discovery
-
-| Device | IP Address | Discovery |
-|---|---|---|
-| Wazuh-Ubuntu-Server | `10.0.3.15` | Manually added |
-| Kali-Linux | `10.0.3.3` | ARPSCAN |
-| CyberLab-NAT-Gateway | `10.0.3.2` | ARPSCAN |
-| Unknown-VM-10.0.3.1 | `10.0.3.1` | ARPSCAN |
-
-### Security and Limitations
-- NetAlertX runs in a Docker container with resource limits.
-- The web interface listens on localhost and is accessed through an SSH tunnel.
-- ARP-based device discovery has been successfully tested.
-- Some additional discovery plugins experienced timeouts during testing.
-- NetAlertX currently provides a separate network inventory view; direct integration with Wazuh alerts and Grafana is not implemented.
+*Built as a personal SOC lab project to practise detection engineering, secure service design, network visibility and careful use of AI in alert triage. Not intended for production use without additional hardening (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).*
