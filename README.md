@@ -2,7 +2,7 @@
 
 A home-lab SOC pipeline built to practise the whole path from a raw endpoint event to an analyst-ready result. **Wazuh** watches a Windows laptop for file changes, a small **Python service** scores every change with fixed rules, and a **local LLM (Ollama)** can add a plain-English summary. **Grafana** provides SOC monitoring and security alert visualization, with **NetAlertX** planned for network inventory.
 
-> **Status: Work in progress.** The Windows agent-to-Wazuh-to-Python scoring pipeline works end to end and has been tested with real alerts. Grafana is now connected to Wazuh OpenSearch, and a SOC monitoring dashboard with 13 panels has been built and saved. NetAlertX deployment and further project improvements remain in progress. See [Build progress](#build-progress).
+> **Status: Work in progress.** The Windows agent-to-Wazuh-to-Python scoring pipeline works end to end and has been tested with real alerts. Grafana is connected to Wazuh OpenSearch, and a 13-panel SOC monitoring dashboard has been built, saved and exported. NetAlertX deployment and further project improvements remain in progress. See [Build progress](#build-progress).
 
 ---
 
@@ -25,7 +25,7 @@ I tested it. A small local model (qwen3:0.6b), told to treat the event as untrus
 │ - Wazuh Dashboard (browser)    │
 │ - Grafana 13                   │
 │   - OpenSearch data source     │
-│   - 13 SOC monitoring panels  │
+│   - 13 SOC monitoring panels   │
 └───────────────┬────────────────┘
                 │
                 │ Wazuh events
@@ -92,6 +92,11 @@ The dashboard currently contains 13 saved panels:
 
 The dashboard provides visibility into alert volume, severity, authentication activity, SSH brute-force-related events, source IP addresses and frequently triggered Wazuh rules.
 
+**Dashboard files:**
+- [Grafana dashboard export](grafana/dashboard.json)
+- [Grafana documentation](grafana/README.md)
+- [Dashboard panel details and investigation workflow](docs/GRAFANA_DASHBOARD.md)
+
 **Note:** Alert counts represent matching Wazuh alert events, not necessarily unique attacks or incidents. For example, `127.0.0.1` appeared as a source IP during local SSH authentication testing.
 
 ---
@@ -140,7 +145,8 @@ Each line shows the event, its score and severity, and why.
 - [x] Failed and successful authentication monitoring configured
 - [x] SSH brute-force alert monitoring configured using Wazuh rule 2502
 - [x] Source IP and top triggered Wazuh rule monitoring configured
-- [ ] Export and commit Grafana dashboard JSON
+- [x] Exported and committed Grafana dashboard JSON (`grafana/dashboard.json`)
+- [x] Added Grafana dashboard documentation
 - [ ] Add dashboard screenshots and project demonstration
 - [ ] Deploy NetAlertX
 - [ ] Tighten the VM firewall
@@ -163,7 +169,6 @@ Each line shows the event, its score and severity, and why.
 ## Repo structure
 
 ```text
-
 soc-ai-triage-dashboard/
 │
 ├── config/
@@ -173,15 +178,16 @@ soc-ai-triage-dashboard/
 │
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── GRAFANA_DASHBOARD.md       
+│   └── GRAFANA_DASHBOARD.md
 │
 ├── forwarder/
 │   └── wazuh_ollama_forwarder.py
 │
 ├── grafana/
+│   ├── dashboard.json
 │   └── README.md
+│
 └── README.md
-
 ```
 
 ## Stack
