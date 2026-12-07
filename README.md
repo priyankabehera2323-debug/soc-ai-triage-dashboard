@@ -199,3 +199,34 @@ Planned: `NetAlertX`
 ---
 
 *Built as a personal SOC lab project to practise detection engineering, secure service design and careful use of AI in alert triage. Not intended for production use without additional hardening (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).*
+
+## Network Discovery and Device Inventory – NetAlertX
+
+NetAlertX is deployed alongside the Wazuh SOC lab to provide network device discovery and inventory visibility.
+
+### Deployment Details
+- Platform: Ubuntu Server 24.04.5
+- Deployment: Docker Compose
+- Network: CyberLab NAT Network
+- Subnet monitored: `10.0.3.0/24`
+- Interface: `enp0s8`
+- Discovery method: ARP scanning (ARPSCAN)
+- Web interface: Localhost-only (`127.0.0.1:20211`)
+- Remote access: SSH port forwarding
+- Container memory limit: 768 MB
+
+### Verified Device Discovery
+
+| Device | IP Address | Discovery |
+|---|---|---|
+| Wazuh-Ubuntu-Server | `10.0.3.15` | Manually added |
+| Kali-Linux | `10.0.3.3` | ARPSCAN |
+| CyberLab-NAT-Gateway | `10.0.3.2` | ARPSCAN |
+| Unknown-VM-10.0.3.1 | `10.0.3.1` | ARPSCAN |
+
+### Security and Limitations
+- NetAlertX runs in a Docker container with resource limits.
+- The web interface listens on localhost and is accessed through an SSH tunnel.
+- ARP-based device discovery has been successfully tested.
+- Some additional discovery plugins experienced timeouts during testing.
+- NetAlertX currently provides a separate network inventory view; direct integration with Wazuh alerts and Grafana is not implemented.
