@@ -1,5 +1,4 @@
 
-# NetAlertX network-inventory service for the CyberLab SOC environment.
 services:
   netalertx:
     container_name: netalertx
