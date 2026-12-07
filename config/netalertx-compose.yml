@@ -1,18 +1,45 @@
-# NetAlertX network-inventory service.
-# Replace <BRIDGED_INTERFACE> and <LAB_HOST_IP> with your own values before deploying.
+
+# NetAlertX network-inventory service for the CyberLab SOC environment.
 services:
   netalertx:
-    image: ghcr.io/netalertx/netalertx:latest
     container_name: netalertx
+    image: ghcr.io/netalertx/netalertx:latest
     network_mode: host
     restart: unless-stopped
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+
     volumes:
-      - /opt/netalertx/data:/data
+      - netalertx_data:/data
       - /etc/localtime:/etc/localtime:ro
+
     tmpfs:
-      - /tmp:uid=20211,gid=20211,mode=1700
+      - /tmp:mode=1700,uid=0,gid=0,rw,noexec,nosuid,nodev
+
     environment:
+      LISTEN_ADDR: "127.0.0.1"
       PORT: "20211"
-      LISTEN_ADDR: "<LAB_HOST_IP>"
-      APP_CONF_OVERRIDE: >-
-        {"GRAPHQL_PORT":"20212","SCAN_SUBNETS":"['192.168.0.0/24 --interface=<BRIDGED_INTERFACE>']"}
+      APP_CONF_OVERRIDE: "{\"SCAN_SUBNETS\":\"['10.0.3.0/24 --interface=enp0s8']\",\"GRAPHQL_PORT\":\"20212\"}"
+
+    mem_limit: 768m
+    mem_reservation: 384m
+    cpu_shares: 256
+    pids_limit: 256
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  netalertx_data:
